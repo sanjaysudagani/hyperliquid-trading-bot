@@ -1,0 +1,97 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hyperliquid-bot-env
+data:
+  HYPERLIQUID_ENVIRONMENT: "testnet"
+  DRY_RUN: "true"
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  LOG_LEVEL: "INFO"
+  CONFIG_PATH: "config/bot_config.json"
+  DATA_PATH: "data/trade_events.jsonl"
+  REQUEST_TIMEOUT_SECONDS: "10"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hyperliquid-bot-strategy-config
+data:
+  bot_config.json: |
+    {
+      "symbol": "ETH",
+      "poll_interval_seconds": 15,
+      "short_window": 5,
+      "long_window": 20,
+      "signal_threshold_pct": 0.1,
+      "starting_cash_usd": 10000,
+      "order_size_usd": 1000,
+      "max_slippage": 0.01
+    }
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hyperliquid-bot-secrets
+type: Opaque
+stringData:
+  ACCOUNT_ADDRESS: ""
+  SECRET_KEY: ""
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hyperliquid-trading-bot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hyperliquid-trading-bot
+  template:
+    metadata:
+      labels:
+        app: hyperliquid-trading-bot
+    spec:
+      containers:
+        - name: hyperliquid-trading-bot
+          image: sanjaysudagani/hyperliquid-trading-bot:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: hyperliquid-bot-env
+            - secretRef:
+                name: hyperliquid-bot-secrets
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          volumeMounts:
+            - name: bot-config
+              mountPath: /app/config/bot_config.json
+              subPath: bot_config.json
+              readOnly: true
+      volumes:
+        - name: bot-config
+          configMap:
+            name: hyperliquid-bot-strategy-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hyperliquid-trading-bot
+spec:
+  selector:
+    app: hyperliquid-trading-bot
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

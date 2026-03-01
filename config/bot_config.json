@@ -1,0 +1,10 @@
+{
+  "symbol": "ETH",
+  "poll_interval_seconds": 15,
+  "short_window": 5,
+  "long_window": 20,
+  "signal_threshold_pct": 0.1,
+  "starting_cash_usd": 10000,
+  "order_size_usd": 1000,
+  "max_slippage": 0.01
+}
